@@ -7,8 +7,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::logging::errors::LoggingError;
-use crate::logging::{IntoLogMessage, JsonFormat, ProtoFileDescriptor, ProtoFormat};
-use crate::reader::traits::ReplayableMessage;
+use crate::logging::{IntoLogMessage, ProtoFileDescriptor};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MockTaskStruct {
@@ -49,15 +48,6 @@ impl TryFrom<MockTaskProto> for MockTaskStruct {
     }
 }
 
-impl ReplayableMessage<ProtoFormat> for MockTaskStruct {
-    type Message = MockTaskProto;
-    type Error = NotPositive;
-
-    fn from_stored(stored: MockTaskProto) -> Result<Self, Self::Error> {
-        stored.try_into()
-    }
-}
-
 #[derive(Clone, PartialEq, prost::Message)]
 pub struct MockTaskProto {
     #[prost(int32, tag = "1")]
@@ -83,14 +73,5 @@ impl IntoLogMessage<MockJsonMessage> for MockJsonMessage {
     }
     fn message_timestamp(&self) -> chrono::prelude::DateTime<chrono::prelude::Utc> {
         Utc::now()
-    }
-}
-
-impl ReplayableMessage<JsonFormat> for MockJsonMessage {
-    type Message = MockJsonMessage;
-    type Error = Infallible;
-
-    fn from_stored(stored: MockJsonMessage) -> Result<Self, Self::Error> {
-        Ok(stored)
     }
 }
