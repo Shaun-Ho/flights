@@ -1,7 +1,6 @@
 use std::time::SystemTime;
 
-use flights_core::logging::{IntoLogMessage, ProtoFormat};
-use flights_core::reader::ReplayableMessage;
+use flights_core::logging::IntoLogMessage;
 use flights_proto::ingestor::PbAprsPacket;
 
 use crate::errors::APRSPacketConversionError;
@@ -39,19 +38,10 @@ impl TryFrom<PbAprsPacket> for AprsPacket {
     }
 }
 
-impl ReplayableMessage<ProtoFormat> for AprsPacket {
-    type Message = PbAprsPacket;
-    type Error = APRSPacketConversionError;
-
-    fn from_stored(stored: PbAprsPacket) -> Result<Self, Self::Error> {
-        stored.try_into()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use chrono::{DateTime, TimeDelta};
-    use flights_core::logging::{LogSender, LoggerRegistry};
+    use flights_core::logging::{LogSender, LoggerRegistry, ProtoFormat};
     use flights_core::reader::DecodeMessage;
     use flights_core::thread_manager::{SteppableTask, TaskState};
 
@@ -88,7 +78,7 @@ mod tests {
             .unwrap()
             .map(|message| {
                 let stored: PbAprsPacket = ProtoFormat::decode(&message.unwrap().data).unwrap();
-                AprsPacket::from_stored(stored).unwrap()
+                AprsPacket::try_from(stored).unwrap()
             })
             .collect();
 
@@ -103,7 +93,7 @@ mod tests {
         };
 
         assert!(matches!(
-            AprsPacket::from_stored(stored),
+            AprsPacket::try_from(stored),
             Err(APRSPacketConversionError::MissingTimestamp)
         ));
     }

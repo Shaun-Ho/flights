@@ -6,8 +6,7 @@ use ogn_aprs_parser::{AircraftBeacon, ICAOAddress};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use flights_core::logging::{IntoLogMessage, JsonFormat, ProtoFormat};
-use flights_core::reader::ReplayableMessage;
+use flights_core::logging::IntoLogMessage;
 use flights_proto::parser::PbAircraft;
 
 use crate::errors::AircraftConversionError;
@@ -154,15 +153,6 @@ impl From<Aircraft> for PbAircraft {
     }
 }
 
-impl ReplayableMessage<ProtoFormat> for Aircraft {
-    type Message = PbAircraft;
-    type Error = AircraftConversionError;
-
-    fn from_stored(stored: PbAircraft) -> Result<Self, Self::Error> {
-        stored.try_into()
-    }
-}
-
 impl From<AircraftJson> for Aircraft {
     fn from(stored: AircraftJson) -> Self {
         Self {
@@ -178,19 +168,10 @@ impl From<AircraftJson> for Aircraft {
     }
 }
 
-impl ReplayableMessage<JsonFormat> for Aircraft {
-    type Message = AircraftJson;
-    type Error = Infallible;
-
-    fn from_stored(stored: AircraftJson) -> Result<Self, Self::Error> {
-        Ok(stored.into())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use chrono::TimeDelta;
-    use flights_core::logging::{LogSender, LoggerRegistry};
+    use flights_core::logging::{JsonFormat, LogSender, LoggerRegistry};
     use flights_core::reader::DecodeMessage;
     use flights_core::thread_manager::{SteppableTask, TaskState};
 
@@ -231,7 +212,7 @@ mod tests {
             .unwrap()
             .map(|message| {
                 let stored: AircraftJson = JsonFormat::decode(&message.unwrap().data).unwrap();
-                <Aircraft as ReplayableMessage<JsonFormat>>::from_stored(stored).unwrap()
+                Aircraft::from(stored)
             })
             .collect();
 
@@ -243,7 +224,7 @@ mod tests {
         let original = aircraft_at(0);
         let stored = PbAircraft::from(original.clone());
 
-        let replayed = <Aircraft as ReplayableMessage<ProtoFormat>>::from_stored(stored).unwrap();
+        let replayed = Aircraft::try_from(stored).unwrap();
 
         assert_eq!(replayed, original);
     }
@@ -263,6 +244,6 @@ mod tests {
         let mut stored = PbAircraft::from(aircraft_at(0));
         stored.icao_address = 0x0100_0000;
 
-        assert!(<Aircraft as ReplayableMessage<ProtoFormat>>::from_stored(stored).is_err());
+        assert!(Aircraft::try_from(stored).is_err());
     }
 }

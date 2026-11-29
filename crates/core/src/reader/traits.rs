@@ -1,5 +1,4 @@
 use crate::common::{JsonFormat, LogFormat, ProtoFormat};
-use crate::logging::EncodableMessage;
 
 pub trait DecodeMessage<Message>: LogFormat {
     type Error: std::error::Error + Send + Sync + 'static;
@@ -18,13 +17,6 @@ impl<M: serde::de::DeserializeOwned> DecodeMessage<M> for JsonFormat {
     fn decode(bytes: &[u8]) -> Result<M, Self::Error> {
         serde_json::from_slice(bytes)
     }
-}
-
-pub trait ReplayableMessage<F: DecodeMessage<Self::Message>>: Sized + Send + 'static {
-    type Message: EncodableMessage<F>;
-    type Error: std::error::Error + Send + Sync + 'static;
-
-    fn from_stored(stored: Self::Message) -> Result<Self, Self::Error>;
 }
 
 #[cfg(test)]
@@ -68,10 +60,7 @@ mod tests {
 
         let stored: MockTaskProto =
             <ProtoFormat as DecodeMessage<_>>::decode(&payloads[0]).unwrap();
-        assert_eq!(
-            <MockTaskStruct as ReplayableMessage<ProtoFormat>>::from_stored(stored).unwrap(),
-            original
-        );
+        assert_eq!(original, stored.try_into().unwrap());
     }
 
     #[test]
@@ -89,10 +78,7 @@ mod tests {
 
         let stored: MockJsonMessage =
             <JsonFormat as DecodeMessage<_>>::decode(&payloads[0]).unwrap();
-        assert_eq!(
-            <MockJsonMessage as ReplayableMessage<JsonFormat>>::from_stored(stored).unwrap(),
-            original
-        );
+        assert_eq!(original, stored);
     }
 
     #[test]
@@ -110,6 +96,6 @@ mod tests {
             larger_than_zero: 0,
         };
 
-        assert!(<MockTaskStruct as ReplayableMessage<ProtoFormat>>::from_stored(stored).is_err());
+        assert!(MockTaskStruct::try_from(stored).is_err());
     }
 }
