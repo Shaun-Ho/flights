@@ -1,3 +1,3 @@
 pub(crate) mod traits;
 
-pub use traits::{DecodeMessage, ReplayableMessage};
+pub use traits::DecodeMessage;
